@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prueba-tecnica-unilink"
+version = "0.1.0"
+description = "Asistente RAG local para responder consultas de soporte con documentacion tecnica."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.115.6",
+    "numpy>=1.26,<3",
+    "openai==1.59.6",
+    "pypdf==5.1.0",
+    "python-dotenv==1.0.1",
+    "pytest==8.3.4",
+    "uvicorn[standard]==0.34.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

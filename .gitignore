@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+.vscode/
+data/*.npy
+data/*.faiss
+data/chunks.json

@@ -1,0 +1,234 @@
+{
+  "name": "Agente de Búsqueda de Soporte de documentacion",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "soporte-documentacion",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "33572f54-0870-4538-91d6-d54328f3c658",
+      "name": "Webhook - Recibir pregunta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        128
+      ],
+      "webhookId": "8bb91f6f-3bdf-4c6e-aa48-685f2d51525a"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"question\": $json.body?.question || $json.question || \"\" } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "f87d4404-9246-49ff-828c-e165341ca2ce",
+      "name": "HTTP - Buscar contexto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -848,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const question = $json.question || '';\nconst results = $json.results || [];\n\nif (!results.length) {\n  return [{\n    json: {\n      question,\n      has_context: false,\n      answer: 'No encontré información suficiente en la documentación disponible para responder esa consulta sin inventar datos.',\n      sources: []\n    }\n  }];\n}\n\nconst context = results.map((item, index) => {\n  return `[Fuente ${index + 1}: ${item.source}, score=${item.score}]\\n${item.text}`;\n}).join('\\n\\n---\\n\\n');\n\nconst prompt = `Pregunta del usuario:\\n${question}\\n\\nContexto recuperado:\\n${context}\\n\\nInstrucciones:\\n- Responde en español claro.\\n- Usa únicamente el contexto recuperado.\\n- Si el contexto no alcanza, dilo explícitamente.\\n- No inventes pasos, causas, correos, horarios ni configuraciones.\\n- Incluye una respuesta breve y accionable para soporte.`;\n\nreturn [{\n  json: {\n    question,\n    has_context: true,\n    prompt,\n    sources: results.map(item => ({ id: item.id, source: item.source, score: item.score }))\n  }\n}];"
+      },
+      "id": "1abc8a07-73d1-434e-988f-7408d4b9aac1",
+      "name": "Code - Armar prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.has_context }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "3740e508-c687-49ff-bb3f-b46ef55c7de7",
+      "name": "IF - Hay contexto",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"gpt-4o-mini\", \"temperature\": 0.2, \"messages\": [ { \"role\": \"system\", \"content\": \"Eres un asistente de soporte técnico. Responde solo con el contexto entregado.\" }, { \"role\": \"user\", \"content\": $json.prompt } ] } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "47db78d4-26cd-4285-beac-272d72a05efb",
+      "name": "OpenAI - Generar respuesta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "Y01NryOCCtJjmGU3",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json.choices?.[0]?.message?.content || '';\nconst previous = $('Code - Armar prompt').first().json;\nreturn [{\n  json: {\n    answer: response,\n    sources: previous.sources\n  }\n}];"
+      },
+      "id": "fe3f063e-ea0f-45ba-a6f9-9d15f52e66dd",
+      "name": "Code - Formatear respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": $json.answer, \"sources\": $json.sources } }}",
+        "options": {}
+      },
+      "id": "d54b7bfc-bd89-409b-8d8f-208e206b885c",
+      "name": "Responder con IA",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"answer\": $json.answer, \"sources\": $json.sources } }}",
+        "options": {}
+      },
+      "id": "68e689ea-2134-4c3d-bc7e-3176cc283823",
+      "name": "Responder sin contexto",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        272
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - Recibir pregunta": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Buscar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Buscar contexto": {
+      "main": [
+        [
+          {
+            "node": "Code - Armar prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Armar prompt": {
+      "main": [
+        [
+          {
+            "node": "IF - Hay contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Hay contexto": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Generar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder sin contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Generar respuesta": {
+      "main": [
+        [
+          {
+            "node": "Code - Formatear respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Formatear respuesta": {
+      "main": [
+        [
+          {
+            "node": "Responder con IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "e59043c4-badc-4460-8e47-1f445e28814d",
+  "meta": {
+    "instanceId": "705c5a4e7fc9a2c4492203e9ac6d7c519b2cd30f0b019cc491d55af8552b616f"
+  },
+  "id": "Z5o6KfQ8890vif50",
+  "tags": []
+}
