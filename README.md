@@ -1,4 +1,4 @@
-# Prueba Tecnica - Asistente de Soporte Unilink
+# Asistente de Soporte Unilink
 
 Asistente de soporte basado en RAG para responder preguntas usando documentacion tecnica provista. La solucion combina Python para ingesta, chunking, embeddings y busqueda semantica; una API REST para exponer la recuperacion; y n8n para orquestar el flujo conversacional y generar la respuesta final con OpenAI.
 
